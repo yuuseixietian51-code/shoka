@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>わたしの書架</title>
+<meta name="description" content="国立国会図書館デジタルコレクションの本を検索し、PDFにして自分の本棚に並べる個人用アプリ。">
+<meta name="theme-color" content="#4a3324">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="書架">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1 id="viewTitle">さがす</h1>
+  <p id="viewSub">国立国会図書館デジタルコレクション・約35万冊から</p>
+</header>
+
+<main>
+  <!-- ================= さがす ================= -->
+  <section id="v-search" class="view">
+    <form id="sf" class="searchbox" autocomplete="off">
+      <div class="seg" id="modeSeg">
+        <button type="button" data-mode="ask" aria-pressed="true">質問で探す</button>
+        <button type="button" data-mode="kw" aria-pressed="false">本文キーワード</button>
+        <button type="button" data-mode="title" aria-pressed="false">タイトル</button>
+      </div>
+      <div class="qrow">
+        <input id="q" type="search" enterkeyhint="search" placeholder="例：江戸の料理について書いてある本はない？">
+        <button class="btn primary" id="go" type="submit">検索</button>
+      </div>
+      <details class="opts">
+        <summary>並び順・種別</summary>
+        <div class="optgrid">
+          <label>並び順
+            <select id="sortSel">
+              <option value="">関連度</option>
+              <option value="publishyear:asc">出版年が古い順</option>
+              <option value="publishyear:desc">出版年が新しい順</option>
+            </select>
+          </label>
+          <label>種別
+            <select id="classicSel">
+              <option value="">すべて</option>
+              <option value="false">明治以降の図書</option>
+              <option value="true">古典籍（江戸以前）</option>
+            </select>
+          </label>
+        </div>
+      </details>
+    </form>
+
+    <div id="interp" hidden></div>
+    <p id="status" class="status" role="status"></p>
+    <ol id="results" class="results"></ol>
+    <button id="more" class="btn wide" hidden>もっと見る</button>
+
+    <div id="intro" class="intro">
+      <h2>こんなふうに聞けます</h2>
+      <div class="chips" id="examples"></div>
+      <p class="note">質問文から語句を取り出し、昔の言い回し（例：野球→「野球」「ベースボール」）にも広げて、本の<strong>本文</strong>を全文検索します。見つかったページから、そのまま読めます。</p>
+      <p class="note">対象はインターネット公開されている資料（著作権の保護期間が満了したものなど）です。最近の本は対象外です。</p>
+    </div>
+  </section>
+
+  <!-- ================= 本棚 ================= -->
+  <section id="v-shelf" class="view" hidden>
+    <div class="shelfbar">
+      <div class="tools">
+        <input id="sfilter" type="search" placeholder="絞り込み（書名・著者・タグ）">
+        <button class="btn icon" id="vtoggle" aria-label="表示切替"></button>
+        <button class="btn" id="editBtn">選択</button>
+      </div>
+      <div class="tools two">
+        <select id="ssort" aria-label="並び順">
+          <option value="manual">手動の並び</option>
+          <option value="added-desc">追加が新しい順</option>
+          <option value="added-asc">追加が古い順</option>
+          <option value="title">タイトル順</option>
+          <option value="author">著者順</option>
+          <option value="year-asc">出版年が古い順</option>
+          <option value="year-desc">出版年が新しい順</option>
+        </select>
+        <select id="sndc" aria-label="分類">
+          <option value="">分類：すべて</option>
+          <option value="0">総記</option><option value="1">哲学・宗教</option><option value="2">歴史・地理</option>
+          <option value="3">社会科学</option><option value="4">自然科学</option><option value="5">技術・工学</option>
+          <option value="6">産業</option><option value="7">芸術・スポーツ</option><option value="8">言語</option>
+          <option value="9">文学</option><option value="-">分類なし</option>
+        </select>
+      </div>
+      <div class="chips scroll" id="tagChips"></div>
+    </div>
+    <div id="shelf"></div>
+    <div id="editbar" class="editbar" hidden>
+      <span id="selCount">0冊選択</span>
+      <button class="btn" id="selAll">全選択</button>
+      <button class="btn" id="selTag">タグ</button>
+      <button class="btn danger" id="selDel">削除</button>
+    </div>
+  </section>
+
+  <!-- ================= 設定 ================= -->
+  <section id="v-settings" class="view" hidden>
+    <div class="card">
+      <h2>ダウンロード</h2>
+      <label class="line">既定の画質
+        <select id="defQuality">
+          <option value="low">軽量（1ページ約0.3MB）</option>
+          <option value="std">標準（約0.6MB）</option>
+          <option value="high">高画質（約1MB）</option>
+        </select>
+      </label>
+      <p class="note">古い本は1ページが見開き1枚の画像です。小さな文字の本は「高画質」がおすすめです。</p>
+    </div>
+    <div class="card">
+      <h2>保存容量</h2>
+      <div class="meter"><span id="useBar"></span></div>
+      <p id="useText" class="note">計算中…</p>
+      <p id="persistText" class="note"></p>
+      <button class="btn" id="persistBtn">データを消えにくくする</button>
+    </div>
+    <div class="card" id="installCard">
+      <h2>ホーム画面に追加して使ってください</h2>
+      <p class="note">Safariの共有ボタン →「ホーム画面に追加」。ホーム画面から開くとアプリとして動き、本棚のデータが自動で消されにくくなります。<strong>Safariで開いた場合とホーム画面から開いた場合では本棚が別々</strong>なので、いつも同じ方から開いてください。</p>
+    </div>
+    <div class="card">
+      <h2>本棚のデータ</h2>
+      <p class="note" id="shelfStat"></p>
+      <button class="btn danger" id="wipeBtn">本棚をすべて削除</button>
+    </div>
+    <div class="card">
+      <h2>このアプリについて</h2>
+      <p class="note">検索：国立国会図書館 NDLラボ「次世代デジタルライブラリー」API。画像：国立国会図書館デジタルコレクション IIIF API。PDFは端末の中で画像からつくり、この端末にだけ保存します。</p>
+      <p class="note">出典：国立国会図書館デジタルコレクション。利用条件は <a href="https://www.ndl.go.jp/jp/use/digital_contents/index.html" target="_blank" rel="noopener">国立国会図書館の案内</a> をご確認ください。</p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-view="search" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>さがす
+  </button>
+  <button data-view="shelf">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v15M8 4v15M12.5 5l3.5 14M3 20.5h18"/></svg>本棚<span id="shelfBadge" class="badge" hidden></span>
+  </button>
+  <button data-view="settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>設定
+  </button>
+</nav>
+
+<!-- 下から出るシート（本の詳細・本棚の本の操作） -->
+<div id="sheetWrap" class="sheetwrap" hidden>
+  <div class="scrim" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="grab" data-close></div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<!-- ページビューア / リーダー -->
+<div id="reader" class="reader" hidden>
+  <div class="rbar">
+    <button class="btn ghost" id="rClose">閉じる</button>
+    <div class="rtitle" id="rTitle"></div>
+    <button class="btn ghost" id="rCover" hidden>表紙に</button>
+    <button class="btn ghost" id="rPage">1 / 1</button>
+  </div>
+  <div class="rpages" id="rPages"></div>
+  <div class="rfoot">
+    <button class="btn ghost" id="rZoom">拡大</button>
+    <input type="range" id="rSlider" min="1" max="1" value="1" aria-label="ページ移動">
+  </div>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <p id="dlgMsg"></p>
+    <div id="dlgExtra"></div>
+    <div class="dlgbtns">
+      <button class="btn primary" value="ok" id="dlgOk">OK</button>
+      <button class="btn" value="cancel" id="dlgCancel">キャンセル</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
